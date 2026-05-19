@@ -1,0 +1,214 @@
+---
+title: "class 06 quarto"
+author: "Andy Park"
+format: pdf
+editor: visual
+---
+
+### import relevant libraries
+
+```{r}
+library(dplyr)
+library(ggplot2)
+```
+
+## **QUESTION 1**:
+
+Write a function add() to add some numbers together.
+
+### Q1.A
+
+```{r}
+#Your first version of the function should add two input numbers together
+add_2<-function(x,y){
+  ##input "x" plus input "y"
+  x+y
+}
+
+##test new function
+add_2(4,7)
+```
+
+### Q1.B
+
+```{r}
+#Your second version of the function should add any numbers together that the user inputs.
+add_all<-function(x,...){
+  ##req sum() because we have an unknown number of variables added together
+  ##sum of all inputs added together
+  sum(x,...)
+}
+
+##testing function
+add_all(1,2,3,-4)
+```
+
+## **QUESTION 2**:
+
+Write a function generate_dna() that generates a random DNA sequence of a length input by the user.
+
+```{r}
+#generate_dna: input desired length of DNA sequence. function returns a single string 
+# > containing a random combination of nucleotides of input length
+
+generate_dna<-function(length){
+  ##generate vector containing possible nucleotides
+  nucltides<-c("A","T","C","G")
+  ##paste(,collapse="") turns sample() output into single,uninterrupted string
+  paste(
+    ##sample() creates vector of desired input length containing random combination of 
+    ## > items from vector nucltides
+    sample(nucltides,length,T),
+    collapse=""
+    )
+}
+```
+
+## **QUESTION 3**:
+
+Write a function generate_protein() that generates a random peptide/protein sequence of a length input by the user.
+
+```{r}
+#generate_protein: input desired length of peptide sequence. 
+# > function returns a single string containing a random combination 
+# > of amino acids of input length
+
+generate_protein<-function(length){
+  ##generate vector containing possible amino acids
+  amino_acids<-c("A","R","N","D","C","E","Q","G","H","I","L","K","M","F","P","S","T","W","Y","V")
+  ##paste(,collapse="") turns sample() output into single,uninterrupted string
+  paste(
+    ##sample() creates vector of desired input length containing random combination of 
+    ## > items from vector amino_acids
+    sample(amino_acids,length,T),
+    collapse=""
+    )
+}
+```
+
+## **QUESTION 4**:
+
+Use your generate_protein() function to generate peptides of lengths 5, 7, 9, and 11 amino acids.
+
+```{r}
+#Take advantage of the base R function sapply() for this.
+##applies designated function(generate_protein()) to each item in a vector (c(5,7,9,11))
+sapply(c(5,7,9,11),generate_protein)
+```
+
+## **QUESTION 5**:
+
+Take each of your peptides from Q4 and run a BLASTP search...for the top aligned protein for each peptide, list the percent identity (Per. Ident) times coverage (Query Cover).
+
+> "ACPTR":
+>
+> > 100% \* 100% = 100%
+
+> "YILIQGY":
+>
+> > 71.43% \* 100% = 71.43%
+
+> "FLLFVLFHP":
+>
+> > 100% \* 67% = 67%
+
+> "MDEIHTSYNDW":
+>
+> > 100% \* 55% = 55%
+
+## **QUESTION 6**:
+
+Export the shared Excel sheet as a CSV UTF-8 file to your class working folder.
+
+```{r}
+#In R-Studio, upload the csv file into a data frame using 
+# > the command peptide_df <- read.csv("your_filename").
+peptide_df<-read.csv("class6_shareddatasheet.csv")
+
+##removing any rows with empty cells
+peptide_df<-peptide_df%>%dplyr::filter(Length_aa!="")
+peptide_df<-peptide_df%>%dplyr::filter(Max_Identity_perc!="")
+peptide_df<-peptide_df%>%dplyr::filter(Your_Initials!="")
+
+#Use the head() function to list the first 10 rows of the peptide_df dataframe 
+# > as a test that everything looks good.
+head(peptide_df,10)
+##looks good
+```
+
+## **QUESTION 7**:
+
+Use ggplot2 to generate a box plot with Length_aa on the x-axis and Max_Identity_perc on the y-axis. Add your own x/y-axis labels, graph title, etc. You will reuse this plot a few times below, so your subsequent coding will be simpler if you assign your box plot to an object.
+
+```{r}
+#subsequent coding will be simpler if you assign your box plot to an object.
+peptide_blast_box<-ggplot(peptide_df)+
+  ##Length_aa on the x-axis and Max_Identity_perc on the y-axis
+  aes(
+    ##you may have to specify the x-axis as as.factor(Length_aa)
+    x=as.factor(Length_aa),
+      y=Max_Identity_perc,
+    theme="bw")+
+  ##generate a box plot
+  geom_boxplot(outliers=F)+
+  ##Add your own x/y-axis labels, graph title, etc.
+  labs(x="Peptide Chain Length",
+       y="Max % Identity * Coverage",
+       title="Max Perc Identity from Random Peptide Chains of Varying Length",
+       subtitle="This is the subtitle")
+
+##generate the plot
+peptide_blast_box
+```
+
+## **QUESTION 8**:
+
+Let's add a geom_jitter() layer to your box plot to visualize the individual data points on top of the box plot and highlight your own data points.
+
+### Q8.A
+
+```{r}
+#First, add a geom_jitter() layer to your box plot with each data point
+# > colored according to students' initials by adding the following additional line to 
+# > your plot: + geom_jitter(aes(col=Your_Initials))
+peptide_blast_box + geom_jitter(aes(col=Your_Initials),
+                                
+##Feel free to narrow the spread of the jitter points using the width argument                      
+    width=0.3)
+```
+
+### Q8.B:
+
+Now let's control the coloring ourselves to better highlight your own data points. We can do this by generating a vector with a color for each datapoint (we will use your favorite color for your datapoints and "GREY" for all other datapoints). You can then use this vector to assign colors with the geom_jitter() call.
+
+```{r}
+#First, use the rep() function to generate a vector consisting of as many repeats of "GREY"
+# > as there are datapoints in the peptide_df data frame.
+# > Assign this vector to an object you name color
+color<-c(rep("GREY",nrow(peptide_df)))
+
+#Next, use the Your_Initials column in the peptide_df dataframe to generate a
+# > TRUE/FALSE vector indicating which datapoints are yours (TRUE) and 
+# > which are not (FALSE). 
+# > Assign this vector to an object you name mydata
+mydata<-c(peptide_df$Your_Initials=="GAP")
+
+#Now, use the mydata vector to replace the "GREY" values in the color vector that 
+# > correspond to your data points with your favorite color
+color[mydata]<-"LAWNGREEN"
+
+#Now you are ready to remake the plot
+peptide_blast_box + geom_jitter(col=color,width=0.3)
+```
+
+### Q8.C:
+
+Based on your boxplot, does any of your own peptide data fall outside the 25 to 75 percentile of the class's data?
+
+> All of my data points fall within the IQR range for each peptide chain length
+
+## **QUESTION 9**:
+
+MHC class II molecules of our immune system display 9 amino acid peptides on the surface of immune cells that, when from a foreign origin, activates a T-cell immune response. Based on your findings in Q7 and 8, speculate why those peptides are 9 amino acids long rather than, say, 5 amino acids.
+
+> Using shorter peptide chains (e.g. 5 amino acids) risks causing the T cells to recognize host proteins, as the chain length is not short enough to be specific for non-self proteins. In fact, for peptide length 5 in particular, almost all random chains returned a 100% match to a human protein upon blastp search, thus MHCII molecules utilizing peptides 5 amino acids long would almost always result in a false positive that causes recognition of host proteins.

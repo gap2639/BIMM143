@@ -1,0 +1,294 @@
+---
+title: "class 07 quarto"
+author: "Andy Park, A17837385"
+format: pdf
+editor: visual
+---
+
+### importing relevant libraries
+
+```{r}
+library(ggplot2)
+library(tidyr)
+library(pheatmap)
+```
+
+# SECTION 1 - guided
+
+```{r}
+#generate some example data
+temp_x<-c(rnorm(15,-2),rnorm(15,2))
+temp_y<-c(rnorm(15,2),rnorm(15,-2))
+
+temp_df<-cbind(x=temp_x,y=temp_y)
+#that's our fake data
+
+#now plot the example data
+plot(temp_df)
+```
+
+## k-means clustering example
+
+```{r}
+#creating the km clusters
+km<-kmeans(temp_df,2,nstart=20)
+```
+
+```{r}
+#analyzing km clusters attributes
+
+##how many points in each cluster?
+km$size
+table(km$cluster)
+
+##size of each cluster?
+km$size
+
+##cluster assignment?
+km$cluster
+
+##cluster center?
+km$centers
+```
+
+```{r}
+#plot km clusters using base R
+plot(temp_df,col=c("RED","BLACK")[km$cluster])
+points(km$centers,col="BLUE",pch="x")
+
+#plot using ggplot
+ggplot(temp_df)+
+  aes(x=x,y=y,colour = factor(km$cluster))+
+  geom_point()+
+  scale_color_manual(values=c("red","black"))+
+  ##add a layer with the center points
+  geom_point(data=km$centers,col="blue",shape="X",size=5,aes(x=x,y=y))
+```
+
+## hierarchical clustering example
+
+```{r}
+#create a matrix of the distance between each data point in our df
+temp_dm<-dist(temp_df)
+
+#run the hclust
+hc<-hclust(temp_dm)
+```
+
+```{r}
+#plotting hclusters works best in base R
+plot(hc)
+abline(h=6)
+```
+
+```{r}
+#distinguishing our clusers from the hclust using cutree()
+##by height
+cutree(hc,h=6)
+##by number of clusters
+cutree(hc,2)
+```
+
+```{r}
+#use our hclust and the cutree to plot the df points and color by cluster
+plot(temp_df,col=cutree(hc,2))
+```
+
+# SECTION 2 - HANDS ON
+
+## 2.1 - UK FOOD DATA PCA
+
+data import
+
+```{r}
+url_food<-"https://tinyurl.com/UK-foods"
+x<-read.csv(url_food)
+```
+
+### Q1:
+
+How many rows and columns are in your new data frame named x? What R functions could you use to answer this questions?
+
+```{r}
+dim(x)
+```
+
+### CHECKING YOUR DATA
+
+```{r}
+#Preview the first 6 rows
+head(x)
+
+#incorrect number of rows - food types were assigned their own column
+  #rather than being assigned to row names
+rownames(x)<-x[,1]
+##remove the troublesome first column with minus indexing
+x<-x[,-1]
+head(x)
+```
+
+### Q2:
+
+Which approach to solving the ‘row-names problem’ mentioned above do you prefer and why?
+
+Is one approach more robust than another under certain circumstances?
+
+> The first method of creating the data frame first and then fixing the names and rows after seems more robust and convenient as well as easier, since there is not necessarily a guarantee that you will know that the data will translate incorrectly over to R. For example, in this data frame we created, we did not know that the columns and rows were incorrectly assigned until we created "x" and then analyzed its contents with dim() and head(), so it would not have made sense to set the row names without seeing the data first.
+
+### SPOTTING MAJOR DIFFERENCES AND TRENDS
+
+```{r}
+#generating a boxplot to get a better look at the data using base R
+barplot(as.matrix(x),beside=T,col=rainbow(nrow(x)))
+```
+
+### Q3:
+
+Changing what optional argument in the above barplot() function results in the following plot?
+
+```{r}
+barplot(as.matrix(x),
+        ## set beside to false
+        beside=F,
+        col=rainbow(nrow(x)))
+```
+
+### TIDY THE DATA
+
+```{r}
+# Convert data to long format for ggplot with `pivot_longer()`
+x_long <- x |> 
+          tibble::rownames_to_column("Food") |> 
+          pivot_longer(cols = -Food, 
+                       names_to = "Country", 
+                       values_to = "Consumption")
+
+##double checking the tidy up
+dim(x_long)
+head(x_long)
+```
+
+### Q4:
+
+Create a grouped bar plot in ggplot() with the new tidy data using the provided code. Changing what optional argument in the ggplot() code results in a stacked barplot figure?
+
+```{r}
+#created a grouped bar plot, this time using the new tidied up data and ggplot2
+  #rather than base R
+ggplot(x_long) +
+  aes(x = Country, y = Consumption, fill = Food) +
+  geom_col(position = "dodge") +
+  theme_bw()
+
+#changing to stacked
+ggplot(x_long) +
+  aes(x = Country, y = Consumption, fill = Food) +
+  geom_col(
+    ##change dodge to stack
+    position = "stack") +
+  theme_bw()
+```
+
+### Q5:
+
+We can use the pairs() function to generate all pairwise plots for our countries. Can you make sense of the following code and resulting figure? What does it mean if a given point lies on the diagonal for a given plot?
+
+```{r}
+pairs(x, col=rainbow(nrow(x)), pch=16)
+```
+
+> if a point lies on the diagonal of a given plot, it means that the consumption for that food type was about the same between the two countries being compared on the plot.
+
+### NOW MAKE A HEATMAP TOO
+
+```{r}
+pheatmap( as.matrix(x) )
+```
+
+### Q6:
+
+Based on the pairs and heatmap figures, which countries cluster together and what does this suggest about their food consumption patterns?
+
+> England and Wales cluster the closest together, while Northern Ireland clusters the furthest from the other three countries. I.E., England and Wales are the most similar in food consumption, N. Ireland is the most different from the rest, and Scotland is more similar to England and Wales than N. Ireland.
+
+Can you easily tell what the main differences between N. Ireland and the other countries of the UK in terms of this data-set?
+
+> higher fresh potato consumption compared to the other three countries, lower fresh fruit, other meat, and alcohol consumption compared to the other three countries
+
+### PCA TIME
+
+```{r}
+# Use the default R prcomp() PCA function to run a PCA on our data
+pca <- prcomp( t(x) )
+summary(pca)
+```
+
+### Q7:
+
+Complete the code below to generate a plot of PC1 vs PC2. The second line adds text labels over the data points.
+
+```{r}
+# Create a data frame for plotting
+df <- as.data.frame(pca$x)
+df$Country <- rownames(df)
+
+# Plot PC1 vs PC2 with ggplot
+ggplot(pca$x) +
+  aes(x = PC1, y = PC2, label = rownames(pca$x)) +
+  geom_point(size = 3) +
+  geom_text(vjust = -0.5) +
+  xlim(-270, 500) +
+  xlab("PC1") +
+  ylab("PC2") +
+  theme_bw()
+```
+
+### Q8:
+
+Customize your plot so that the colors of the country names match the colors in our UK and Ireland map and table at start of this document.
+
+```{r}
+ggplot(pca$x) +
+  aes(x = PC1, y = PC2, label = rownames(pca$x)) +
+  geom_point(size = 3) +
+  geom_text(vjust = -0.5,col=c("orange","red","blue","forestgreen")) +
+  xlim(-270, 500) +
+  xlab("PC1") +
+  ylab("PC2") +
+  theme_bw()
+```
+
+### DIGGING DEEPER
+
+```{r}
+# Lets focus on PC1 as it accounts for > 90% of variance 
+ggplot(pca$rotation) +
+  aes(x = PC1, 
+      y = reorder(rownames(pca$rotation), PC1)) +
+  geom_col(fill = "steelblue") +
+  xlab("PC1 Loading Score") +
+  ylab("") +
+  theme_bw() +
+  theme(axis.text.y = element_text(size = 9))
+```
+
+### Q9:
+
+Generate a similar ‘loadings plot’ for PC2.
+
+```{r}
+ggplot(pca$rotation) +
+  aes(x = PC2, 
+      y = reorder(rownames(pca$rotation), PC2)) +
+  geom_col(fill = "steelblue") +
+  xlab("PC2 Loading Score") +
+  ylab("") +
+  theme_bw() +
+  theme(axis.text.y = element_text(size = 9))
+```
+
+### Q9 CONT.
+
+What two food groups feature prominantely and what does PC2 maninly tell us about?
+
+> soft drinks demonstrates the highest positive loading score, while fresh potatoes demonstrate the highest negative loading score. This means that soft drinks accounts the most for why Scotland is at the top of the PCA scatterplot (furthest from the axis in the positive y direction) and fresh potatoes accounts the most for why Wales is furthest from the axis in the negative y direction.
